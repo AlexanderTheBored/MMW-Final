@@ -1,0 +1,123 @@
+---
+title: "Student Ratings by Program and Gender"
+author: "Angella C. Cosico"
+date: "December 2025"
+output:
+  pdf_document:
+    latex_engine: pdflatex
+geometry: margin=0.8in
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE
+)
+
+library(ggplot2)
+library(readr)
+library(tidyr)
+library(dplyr)
+```
+
+## 1. Data Loading and Preparation
+
+```{r load-data}
+# Step 1: Load the data
+data <- read_csv("Assessment (Responses) - Form Responses 1.csv")
+
+# Step 2: Rename columns to shorter labels
+# (Assumes the Google Form export has: Timestamp, Program, Sex, then the rating questions)
+colnames(data) <- c(
+  "Timestamp",
+  "Program",
+  "Sex",
+  "HomeSpeed",
+  "CampusSpeed",
+  "ClassReliability",
+  "ExamReliability",
+  "TaskDisruption",
+  "Confidence",
+  "DeviceEase",
+  "Accessibility",
+  "SupportSatisfaction",
+  "AcademicImpact"
+)
+
+# Step 3: Convert key variables to appropriate types
+data$Program <- factor(data$Program)
+data$Sex     <- factor(data$Sex)
+
+# Step 4: Reshape to long format (per student, per question)
+long_data <- data %>%
+  select(
+    Program,
+    Sex,
+    HomeSpeed,
+    CampusSpeed,
+    ClassReliability,
+    ExamReliability,
+    TaskDisruption,
+    Confidence,
+    DeviceEase,
+    Accessibility,
+    SupportSatisfaction,
+    AcademicImpact
+  ) %>%
+  pivot_longer(
+    cols = HomeSpeed:AcademicImpact,
+    names_to = "Question",
+    values_to = "Rating"
+  )
+
+# Ensure Rating is numeric
+long_data$Rating <- as.numeric(long_data$Rating)
+
+# Preview the long-format data
+head(long_data)
+```
+
+## 2. Student Ratings by Program and Gender
+```{r ratings-plot, echo=FALSE}
+# Make sure Rating is numeric and within 1–5
+long_data$Rating <- as.numeric(long_data$Rating)
+
+ggplot(
+  long_data,
+  aes(
+    x     = Question,
+    y     = Rating,
+    color = Program,  # different colors for majors
+    shape = Sex       # different shapes for gender
+  )
+) +
+  geom_jitter(
+    width  = 0.2,
+    height = 0.1,
+    size   = 2,
+    alpha  = 0.7
+  ) +
+  scale_shape_manual(
+    values = c(
+      "Male"   = 17,  # triangle
+      "Female" = 16   # circle
+    )
+  ) +
+  scale_y_continuous(
+    limits = c(1, 5),
+    breaks = 1:5
+  ) +
+  labs(
+    title = "Student Ratings per Survey Question by Program and Gender",
+    x     = "Survey Question",
+    y     = "Rating (1–5)",
+    color = "Program",
+    shape = "Sex"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 30, hjust = 1, size = 10)
+  )
+
+```

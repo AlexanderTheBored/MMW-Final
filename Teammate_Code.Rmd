@@ -1,0 +1,79 @@
+---
+title: "Teammate_Code_Test"
+author: "Rovel Lumapas"
+date: "`r Sys.Date()`"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE
+)
+
+library(dplyr)
+library(ggplot2)
+```
+
+```{r load_and_task2}
+# CSV must be in the same folder as this .Rmd
+
+file_path <- "Assessment (Responses) - Form Responses 1.csv"
+
+data <- read.csv(
+file_path,
+check.names = FALSE,
+stringsAsFactors = FALSE
+)
+
+# Check columns (will print in the knit)
+
+names(data)
+
+# --- Task 2: Contingency Table and Clustered Bar Chart ---
+
+# Define the long column names for easier reference in code
+
+COL_PROGRAM <- names(data)[3]
+COL_SPEED   <- names(data)[6]
+
+# A. Contingency table (counts)
+
+contingency_counts <- table(
+data[[COL_PROGRAM]],
+data[[COL_SPEED]]
+)
+
+cat("\n--- Contingency Table (Counts) ---\n")
+print(contingency_counts)
+
+# B. Row-wise percentages
+
+contingency_prop_row <- prop.table(contingency_counts, margin = 1) * 100
+
+cat("\n--- Conditional Proportion Table (Row-wise %) ---\n")
+print(round(contingency_prop_row, 1))
+
+# C. Clustered bar chart
+
+ggplot(
+data,
+aes(
+x    = .data[[COL_PROGRAM]],
+fill = factor(.data[[COL_SPEED]])
+)
+) +
+geom_bar(position = "dodge") +
+labs(
+title = "Campus Wi-Fi Speed Rating by Academic Program",
+x     = "Academic Program",
+y     = "Count of Respondents",
+fill  = "Q2 Campus Speed Rating"
+) +
+theme_minimal() +
+theme(
+axis.text.x = element_text(angle = 15, hjust = 1),
+plot.title  = element_text(hjust = 0.5)
+)
+
