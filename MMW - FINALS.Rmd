@@ -13,10 +13,20 @@ output:
 geometry: margin=0.8in
 ---
 
+<!-- 
+MMW FINALS - Group 6
+Editors: 
+- You may safely change: title, author, date, text content, and interpretation paragraphs.
+- In the R code, only change:
+    * file_path in the data_prep chunk (if you rename the CSV)
+    * x_pick and y_pick overrides (if auto-detected questions are wrong)
+    * plot titles and axis labels
+-->
+
 \begin{titlepage}
 \centering
 
-\vfill  % <--- ADD THIS TO CENTER EVERYTHING
+\vfill
 
 {\Large University of San Carlos\\
 Department of Computer and Information Sciences\par}
@@ -32,8 +42,8 @@ Rovel Floriane S. Lumapas\\
 Chellsy Jhamaine C. Dasmariñas\\
 Angella C. Cosico\\
 Sean Kynan Agrabio\\
-Eillyon Shunne Lopez\\
-Bien Allyster Monera
+Eillyon Shunne A. Lopez\\
+Bien Allyster B. Monera
 \par}
 
 \vspace{1.5cm}
@@ -49,8 +59,6 @@ BSIT – Block B1 (Group 6 / Canvas Group 46)
 
 \end{titlepage}
 
-
-
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(
   echo   = FALSE,
@@ -60,6 +68,7 @@ knitr::opts_chunk$set(
   fig.height = 4.5,
   dpi = 200
 )
+
 library(ggplot2)
 library(knitr)
 ```
@@ -113,11 +122,8 @@ These variables represent group-based classifications:
 
 - **Program** – BS Information Technology / BS Computer Science  
 - **Sex** – Male / Female  
-  (Replaces the original ID number to comply with ethical guidelines.)
 
-
-### **Numerical Variables (Likert-scale 1 to 5)**
-These variables measure students’ ratings of Wi-Fi performance:
+### **Numerical Variables (Likert-scale 1 to 5)**  
 - Home Wi-Fi speed  
 - Campus Wi-Fi speed  
 - Reliability during online classes  
@@ -129,46 +135,29 @@ These variables measure students’ ratings of Wi-Fi performance:
 - Satisfaction with Wi-Fi support  
 - Effect of Wi-Fi on academic performance  
 
-All numerical variables were treated as ordinal rating-scale data suitable for frequency tables, grouped distributions, and graphical summaries.
-
 ## 2.3 Statistical Tools Used
-The following statistical tools were applied in the analysis:
+1. Frequency Tables + Bar Chart  
+2. Contingency Table + Clustered Bar Chart  
+3. Grouped Frequency Distribution + Histogram  
+4. Scatter Plot  
+5. ggplot2 Scatter Plot with Grouping
 
-1. **Frequency Tables and Bar Charts**  
-   Used to summarize the distribution of responses for each numerical variable.
-
-2. **Contingency Table and Clustered Bar Chart**  
-   Used to compare Program or Sex with a categorized Impact Level (Low, Moderate, High).
-
-3. **Grouped Frequency Distribution and Histogram**  
-   Used to describe the overall distribution of rating variables.
-
-4. **Scatter Plot**  
-   Used to examine relationships between two numerical variables such as:
-   - Home Wi-Fi speed vs. academic impact  
-   - Reliability vs. confidence in stability  
-
-5. **ggplot2 Visualizations**  
-   Used to produce clearer scatter plots and grouped bar charts with color-coded categories.
+---
 
 ## 2.4 Data Loading and Preparation in R
 
-The survey responses were exported from Google Forms as a CSV file titled “Assessment (Responses) – Form Responses 1.csv” and processed in RStudio. The dataset was imported into R and stored in a dataframe. Long column names were renamed into shorter labels to make analysis and visualization easier.
-
-The variables **Program** and **Sex** were converted into categorical (factor) variables, while all rating-scale questions (1–5) were converted and treated as numeric ratings. The dataset was then checked for missing or inconsistent values and cleaned where necessary. After preparation, the final dataframe served as the basis for generating frequency tables, contingency tables, grouped distributions, and graphical summaries such as bar charts, histograms, and scatter plots.
-
-
-
-
-### Data loading and preparation
-
 ```{r data_prep}
-# Path: CSV must be in the same folder as this .Rmd
-file_path <- "Assessment (Responses) - Form Responses 1.csv"
-if (!file.exists(file_path)) stop("CSV not found. Put the CSV in the same folder as this .Rmd, then Knit.")
+# ============================================================
+#               DATA LOADING AND PREPARATION
+# ============================================================
 
-# Read CSV and clean
+# >>> STUDENT EDIT ZONE <<< 
+file_path <- "Assessment (Responses) - Form Responses 1.csv"
+
+if (!file.exists(file_path)) stop("CSV not found in folder.")
+
 df_raw <- read.csv(file_path, check.names = FALSE, stringsAsFactors = FALSE)
+
 df <- as.data.frame(lapply(df_raw, function(col) {
   if (is.character(col)) col <- trimws(col)
   type.convert(col, as.is = TRUE)
@@ -176,75 +165,57 @@ df <- as.data.frame(lapply(df_raw, function(col) {
 
 total_respondents <- nrow(df)
 
-# Guess a Program / course column
 nm <- names(df)
 program_guess <- grep("program|course|year|section|strand", nm, ignore.case = TRUE, value = TRUE)
 program_col <- if (length(program_guess) > 0) program_guess[1] else NA_character_
+df$Program <- if (!is.na(program_col)) as.character(df[[program_col]]) else "All"
 
-if (!is.na(program_col)) {
-  df$Program <- as.character(df[[program_col]])
-} else {
-  df$Program <- "All"
-}
-
-# Fill missing Program as "Unknown" for plotting
 df$ProgramFilled <- df$Program
-df$ProgramFilled[is.na(df$ProgramFilled) | trimws(df$ProgramFilled) == ""] <- "Unknown"
+df$ProgramFilled[is.na(df$ProgramFilled) | trimws(df$ProgramFilled)== ""] <- "Unknown"
 df$ProgramFilled <- factor(df$ProgramFilled)
 
-# Count answered/missing Program
-answered_program <- sum(!is.na(df$Program) & trimws(df$Program) != "")
-missing_program  <- total_respondents - answered_program
-
-# Detect Likert (1–5) numeric columns --------------------------------------
 num_cols <- names(df)[sapply(df, is.numeric)]
 
-is_likert_1_5 <- function(x) {
+is_likert_1_5 <- function(x){
   u <- sort(unique(na.omit(x)))
-  length(u) >= 2 && length(u) <= 5 && all(u %in% 1:5)
+  length(u)>=2 && length(u)<=5 && all(u %in% 1:5)
 }
 
 likert_cols <- num_cols[sapply(df[num_cols], is_likert_1_5)]
 
-# If none detected, try coercing non-numeric to numeric then re-test
-if (length(likert_cols) == 0) {
-  maybe_cols <- setdiff(names(df), c("Program", "ProgramFilled"))
+if (length(likert_cols)==0){
+  maybe_cols <- setdiff(names(df), c("Program","ProgramFilled"))
   coerced <- lapply(df[maybe_cols], function(x) suppressWarnings(as.numeric(x)))
   good <- names(coerced)[sapply(coerced, is_likert_1_5)]
   for (cn in good) df[[cn]] <- suppressWarnings(as.numeric(df[[cn]]))
-  num_cols <- names(df)[sapply(df, is.numeric)]
+  num_cols <- names(df)[sapply(df,is.numeric)]
   likert_cols <- num_cols[sapply(df[num_cols], is_likert_1_5)]
 }
 
-if (length(likert_cols) < 2) {
-  stop("Not enough 1–5 rating columns detected in your CSV.")
+if (length(likert_cols)<2) stop("Not enough Likert columns detected.")
+
+clean_label <- function(x){
+  x <- gsub("\\.+"," ",x)
+  x <- gsub("_+"," ",x)
+  x <- gsub("[[:space:]]+"," ",x)
+  trimws(x)
 }
 
-# Helper label functions for shorter titles
-clean_label <- function(x) {
-  x <- gsub("\\.+", " ", x)
-  x <- gsub("_+", " ", x)
-  x <- gsub("[[:space:]]+", " ", x)
-  x <- trimws(x)
-  x
-}
-
-shorten <- function(x, n = 36) {
+shorten <- function(x,n=36){
   x <- clean_label(x)
-  ifelse(nchar(x) > n, paste0(substr(x, 1, n - 3), "..."), x)
+  ifelse(nchar(x)>n, paste0(substr(x,1,n-3),"..."), x)
 }
+
 pretty_labels <- setNames(sapply(likert_cols, shorten), likert_cols)
 
-# Build long data for Likert distributions
 long <- data.frame(
-  Program  = rep(df$ProgramFilled, times = length(likert_cols)),
+  Program = rep(df$ProgramFilled, times = length(likert_cols)),
   Question = factor(rep(likert_cols, each = nrow(df)),
                     levels = likert_cols,
                     labels = pretty_labels[likert_cols]),
-  Rating   = factor(unlist(df[likert_cols]), levels = 1:5, ordered = TRUE)
+  Rating = factor(unlist(df[likert_cols]), levels=1:5, ordered=TRUE)
 )
 
-# For correlation heatmap, rename to Q1..Qn
 qid <- paste0("Q", seq_along(likert_cols))
 qid_map <- data.frame(
   Q = qid,
@@ -252,221 +223,167 @@ qid_map <- data.frame(
   Short_Label = pretty_labels[likert_cols],
   stringsAsFactors = FALSE
 )
+
 df_q <- df[likert_cols]
 names(df_q) <- qid
 
-# Choose Wi-Fi-ish and Productivity-ish rating columns for tasks 4 & 5
 wifi_candidates <- grep("wifi|wi-?fi|connect|signal|speed|internet|network|campus|home",
-                        likert_cols, ignore.case = TRUE, value = TRUE)
-
+                         likert_cols, ignore.case=TRUE, value=TRUE)
 prod_candidates <- grep("product|study|hours|focus|performance|impact|academic|submit|exam|quiz",
-                        likert_cols, ignore.case = TRUE, value = TRUE)
+                         likert_cols, ignore.case=TRUE, value=TRUE)
 
+# >>> Override manually here if wrong <<<  
+x_pick <- if(length(wifi_candidates)>0) wifi_candidates[1] else likert_cols[1]
+y_pick <- if(length(prod_candidates)>0) prod_candidates[1] else likert_cols[2]
 
-x_pick <- if (length(wifi_candidates) > 0) wifi_candidates[1] else likert_cols[1]
-y_pick <- if (length(prod_candidates) > 0) prod_candidates[1] else likert_cols[2]
+df$ImpactLevel <- cut(df[[y_pick]],
+                      breaks=c(0.5,2.5,3.5,5.5),
+                      labels=c("Low","Moderate","High"),
+                      include.lowest=TRUE)
 
-# For Task 2: categorical Impact Level derived from y_pick (Productivity/Impact)
-df$ImpactLevel <- cut(
-  df[[y_pick]],
-  breaks = c(0.5, 2.5, 3.5, 5.5),
-  labels = c("Low", "Moderate", "High"),
-  include.lowest = TRUE
-)
-df$ImpactLevel <- factor(df$ImpactLevel, levels = c("Low", "Moderate", "High"))
+df$ImpactLevel <- factor(df$ImpactLevel, levels=c("Low","Moderate","High"))
 ```
-The first 6 rows of the dataset are presented in Table 1.  
+
+The first 6 rows of the dataset are shown below:
 
 ```{r data_preview, echo=FALSE, results='asis'}
-# Use ProgramFilled + the first 5 Likert rating columns that were auto-detected
 cols_preview <- c("ProgramFilled", likert_cols[1:5])
-
 preview <- head(df[, cols_preview], 6)
 
-# Make nicer column labels:
-nice_labels <- c(
-  "Program",
-  sapply(likert_cols[1:5], function(x) shorten(x, 36))
-)
-
-# Prevent "Wi Fi" from breaking into two lines in LaTeX
-nice_labels <- gsub("Wi Fi", "Wi~Fi", nice_labels)
-
+nice_labels <- c("Program", sapply(likert_cols[1:5], function(x) shorten(x,36)))
+nice_labels <- gsub("Wi Fi","Wi~Fi", nice_labels)
 colnames(preview) <- nice_labels
 
-# Table
-kable(preview, caption = "Data", escape = FALSE)
-
-# Plain text line directly after the table
+kable(preview, caption="Data", escape=FALSE)
 cat("\n\nThe complete dataset is shown in Appendix A.\n\n")
-
-
-
 ```
 
-## Results and Discussion
+# Results and Discussion
 
-### 1. Frequency Table for a Categorical Variable and Its Graphical Representation
-
-**Variable used:** Program  
-
+### 1. Frequency Table + Bar Chart  
 ```{r}
 freq_program <- table(df$ProgramFilled)
-kable(freq_program, col.names = c("Program", "Frequency"), caption = "Frequency Table: Program")
+kable(freq_program, col.names=c("Program","Frequency"), caption="Frequency Table: Program")
 ```
 
 ```{r}
-wrap2 <- function(x, width = 18) {
-  sapply(x, function(s) paste(strwrap(s, width = width), collapse = "
-"))
+wrap2 <- function(x,width=18){
+  sapply(x, function(s) paste(strwrap(s,width=width),collapse="\n"))
 }
 
 counts <- table(df$ProgramFilled)
 ymax <- max(counts)
-ybreaks <- seq(0, ymax + 2, by = 2)
+ybreaks <- seq(0, ymax+2, by=2)
 
-ggplot(df, aes(x = ProgramFilled, fill = ProgramFilled)) +
-  geom_bar(width = 0.7, show.legend = FALSE) +
-  scale_x_discrete(labels = function(x) wrap2(x, 18)) +
-  scale_y_continuous(breaks = ybreaks, limits = c(0, ymax + 2), expand = c(0, 0)) +
-  labs(title = "Respondents by Program", x = NULL, y = "Count") +
-  theme_minimal(base_size = 12)
+ggplot(df, aes(x=ProgramFilled, fill=ProgramFilled))+
+  geom_bar(width=0.7, show.legend=FALSE)+
+  scale_x_discrete(labels=function(x) wrap2(x,18))+
+  scale_y_continuous(breaks=ybreaks, limits=c(0,ymax+2), expand=c(0,0))+
+  labs(title="Respondents by Program", x=NULL, y="Count")+
+  theme_minimal(base_size=12)
 ```
 
 *Interpretation (fill this in):*  
-Write 2–3 sentences on which program has more respondents and any imbalance.
+...
 
 ---
 
-### 2. Contingency Table for Two Categorical Variables and Graph
-
-**Variables used:** Program (categorical) and ImpactLevel (Low / Moderate / High) derived from the productivity/impact rating `r shorten(y_pick, 40)`.
-
+### 2. Contingency Table + Clustered Bar Chart  
 ```{r}
 cont_table <- table(df$ProgramFilled, df$ImpactLevel)
-kable(cont_table, caption = "Contingency Table: Program × Impact Level")
+kable(cont_table, caption="Contingency Table: Program × Impact Level")
 ```
 
 ```{r}
-ggplot(df, aes(x = ProgramFilled, fill = ImpactLevel)) +
-  geom_bar(position = "dodge") +
-  scale_x_discrete(labels = function(x) wrap2(x, 18)) +
-  labs(title = "Impact Level by Program",
-       x = NULL,
-       y = "Count",
-       fill = "Impact Level") +
-  theme_minimal(base_size = 12)
+ggplot(df, aes(x=ProgramFilled, fill=ImpactLevel))+
+  geom_bar(position="dodge")+
+  scale_x_discrete(labels=function(x) wrap2(x,18))+
+  labs(title="Impact Level by Program", x=NULL, y="Count", fill="Impact Level")+
+  theme_minimal(base_size=12)
 ```
 
 *Interpretation (fill this in):*  
-Comment on which program has more “High” impact responses, any differences between Low/Moderate/High across programs, etc.
+...
 
 ---
 
-### 3. Grouped Frequency Distribution for a Numerical Variable
-
-Here we use the rating variable `r shorten(x_pick, 40)` (1–5) as a numerical variable.
-
+### 3. Grouped Frequency Distribution  
 ```{r}
-# Treat 1–5 as grouped into 5 classes
-breaks_x <- c(0.5, 1.5, 2.5, 3.5, 4.5, 5.5)
+breaks_x <- c(0.5,1.5,2.5,3.5,4.5,5.5)
+
 df$XGroup <- cut(df[[x_pick]],
-                 breaks = breaks_x,
-                 labels = c("1", "2", "3", "4", "5"),
-                 include.lowest = TRUE,
-                 right = FALSE)
+                 breaks=breaks_x,
+                 labels=c("1","2","3","4","5"),
+                 include.lowest=TRUE,
+                 right=FALSE)
 
 freq_x <- table(df$XGroup)
-kable(freq_x, col.names = c("Rating", "Frequency"),
-      caption = paste("Grouped Frequency Distribution for", shorten(x_pick, 40)))
+
+kable(freq_x, col.names=c("Rating","Frequency"),
+      caption=paste("Grouped Frequency Distribution for", shorten(x_pick,40)))
 ```
 
 ```{r}
-ggplot(df, aes(x = XGroup)) +
-  geom_bar(width = 0.7, fill = "steelblue") +
-  labs(title = paste("Histogram of", shorten(x_pick, 40)),
-       x = "Rating (1–5)",
-       y = "Frequency") +
-  theme_minimal(base_size = 12)
+ggplot(df,aes(x=XGroup))+
+  geom_bar(width=0.7, fill="steelblue")+
+  labs(title=paste("Histogram of", shorten(x_pick,40)),
+       x="Rating (1–5)", y="Frequency")+
+  theme_minimal(base_size=12)
 ```
 
 *Interpretation (fill this in):*  
-Describe the shape (e.g., more high ratings vs low), center, and spread of the distribution.
+...
 
 ---
 
-### 4. Scatter Plot for Two Numerical Variables
-
-Using two numerical rating variables:
-
-- X: `r shorten(x_pick, 40)`  
-- Y: `r shorten(y_pick, 40)`
-
+### 4. Scatter Plot  
 ```{r}
 plot(df[[x_pick]], df[[y_pick]],
-     xlab = shorten(x_pick, 40),
-     ylab = shorten(y_pick, 40),
-     main = "Scatter Plot of Two Rating Variables",
-     pch = 19, col = "gray30")
-abline(lm(df[[y_pick]] ~ df[[x_pick]]), col = "red", lwd = 2)
+     xlab=shorten(x_pick,40),
+     ylab=shorten(y_pick,40),
+     main="Scatter Plot of Two Rating Variables",
+     pch=19, col="gray30")
+
+abline(lm(df[[y_pick]] ~ df[[x_pick]]), col="red", lwd=2)
 ```
 
 *Interpretation (fill this in):*  
-Explain whether the relationship looks positive, negative, or weak. Mention any visible clusters or outliers.
+...
 
 ---
 
-### 5. ggplot2 Scatter Plot With Categorical Labels
-
-Here we re-plot the same two numerical variables, but color by **Program** to show group differences.
+### 5. ggplot2 Scatter Plot (with Program categories)
 
 ```{r}
-ggplot(df, aes(x = .data[[x_pick]], y = .data[[y_pick]], color = ProgramFilled)) +
-  geom_jitter(width = 0.15, height = 0.15, size = 3, alpha = 0.85) +
-  geom_smooth(method = "lm", se = FALSE) +
-  scale_x_continuous(limits = c(1, 5), breaks = 1:5) +
-  scale_y_continuous(limits = c(1, 5), breaks = 1:5) +
-  labs(
-    title = paste0("Relationship: ", shorten(x_pick, 30), " vs ", shorten(y_pick, 30)),
-    x = shorten(x_pick, 40),
-    y = shorten(y_pick, 40),
-    color = "Program"
-  ) +
-  theme_minimal(base_size = 12)
+ggplot(df, aes(x=.data[[x_pick]], y=.data[[y_pick]], color=ProgramFilled))+
+  geom_jitter(width=0.15, height=0.15, size=3, alpha=0.85)+
+  geom_smooth(method="lm", se=FALSE)+
+  scale_x_continuous(limits=c(1,5), breaks=1:5)+
+  scale_y_continuous(limits=c(1,5), breaks=1:5)+
+  labs(title=paste0("Relationship: ", shorten(x_pick,30), " vs ", shorten(y_pick,30)),
+       x=shorten(x_pick,40), y=shorten(y_pick,40), color="Program")+
+  theme_minimal(base_size=12)
 ```
 
 *Interpretation (fill this in):*  
-Describe how BSCS and BSIT differ in the scatter plot (e.g., one program tends to cluster at higher impact for the same Wi-Fi rating, etc.).
+...
 
 ---
 
-## Conclusion
-
-Summarize in a short paragraph:
-
-- Overall level of Wi-Fi connectivity and reliability based on the ratings  
-- How strongly Wi-Fi factors appear to relate to academic impact  
-- Any meaningful differences between programs (if visible)
-
-(You write this part in your own words.)
+# Conclusion  
+(Your summary here.)
 
 ---
 
-## References
-
-List any references (textbook, notes, websites) you used, in APA style.
+# References  
+(List APA citations here.)
 
 ---
 
-## Appendix
-
-### A. Mapping of Rating Questions (Q1..Qn)
+# Appendix A  
+### Mapping of Rating Questions (Q1..Qn)
 
 ```{r}
-kable(qid_map, col.names = c("Q#", "Full Column Name", "Short Label"))
+kable(qid_map, col.names=c("Q#","Full Column Name","Short Label"))
 ```
-
-
-
-
 
